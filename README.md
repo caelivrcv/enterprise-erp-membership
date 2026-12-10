@@ -219,3 +219,8 @@ docs/            architecture, roadmap, limitations, verification
 ```
 
 Read [architecture and invariants](docs/ARCHITECTURE.md), [known limitations](docs/LIMITATIONS.md) and [future boundaries](docs/ROADMAP.md) before extending the system. This local foundation is not a claim of production hardening, advanced payroll, full accounting, subscriptions or a complete storefront.
+
+## License
+
+Original project code is licensed under the [MIT License](LICENSE).
+Third-party assets retain their included licenses and notices.

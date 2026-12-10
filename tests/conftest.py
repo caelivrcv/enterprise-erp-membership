@@ -1,6 +1,7 @@
 """Real PostgreSQL integration fixtures; never connect test cleanup to development data."""
 
 import os
+import secrets
 
 import pytest
 from dotenv import dotenv_values
@@ -34,7 +35,7 @@ from erp.main import app  # noqa: E402
 from erp.platform.models import Organization, OrganizationUser, User  # noqa: E402
 from erp.platform.security import Actor, hasher  # noqa: E402
 
-PASSWORD = "Test-password-only!"
+PASSWORD = secrets.token_urlsafe(24)
 
 
 @pytest.fixture(scope="session")

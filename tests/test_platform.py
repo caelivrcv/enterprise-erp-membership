@@ -1,4 +1,5 @@
 import re
+import secrets
 
 from erp.platform.models import OrganizationUser, User
 from tests.conftest import PASSWORD
@@ -28,7 +29,7 @@ def test_user_role_assignment_and_existing_password_preserved(client, data, head
     payload = {
         "name": "New hire",
         "email": "newhire@test.example",
-        "password": "A-long-demo-password!",
+        "password": secrets.token_urlsafe(24),
         "role": "employee",
     }
     created = client.post(url + "/users", headers=headers, json=payload)
@@ -101,7 +102,7 @@ def test_web_user_creation_and_server_validation(client, data):
     }
     invalid = client.post("/app/users/new", data=payload)
     assert invalid.status_code == 422 and "password" in invalid.text
-    payload["password"] = "Web-user-password!"
+    payload["password"] = secrets.token_urlsafe(24)
     response = client.post("/app/users/new", data=payload, follow_redirects=False)
     assert response.status_code == 303
     action_path = response.headers["location"] + "/actions/role"

@@ -22,6 +22,8 @@ Forms, searchable paginated tables, details, timelines and workflow actions are 
 
 Use the supplied Python 3.12, an existing PostgreSQL server and the approved package mirror or a supplied Linux wheelhouse. No `sudo`, package-manager installation, systemd, Docker or public internet access is required by the procedure. PostgreSQL 17 is the tested database major version on Windows; direct Linux and mirror verification remain pending.
 
+Before first seeding, supply `ERP_DEMO_PASSWORD` using the hidden prompt under [Demo accounts](#demo-accounts).
+
 Read [the restricted Linux readiness audit](docs/ALIGNERR_LINUX_READINESS.md) for the compatibility matrix, non-root PostgreSQL initialization, blockers and complete commands. Run commands from the checkout root:
 
 ```bash
@@ -47,7 +49,13 @@ The requirements exports contain exact versions and hashes from `uv.lock`, with 
 
 `ERP_DATABASE_URL` and plain `DATABASE_URL` are supported; the ERP name wins if both are set in the same source. Unqualified `postgres://` and `postgresql://` schemes normalize to psycopg. Environment variables override `.env`; URLs may also use a PostgreSQL Unix-socket directory. Passwords containing URL-reserved characters must be URL encoded. If changing the HTTP port, set `ERP_BASE_URL` to the same public origin so QR links resolve correctly. No application tables are created automatically on startup.
 
-Normal editable installation remains available when build dependencies are supplied: `python -m pip install -e '.[test,quality]'`. `uv sync --frozen --extra test --extra quality --offline` requires an already populated **platform-compatible** cache; the lockfile alone does not supply wheels. Do not copy a Windows virtual environment/cache and assume it can run on Linux.
+Editable installation requires the build dependencies to be supplied first:
+
+```bash
+python -m pip install -e '.[test,quality]'
+```
+
+Offline setup needs cached packages for the target platform. The lockfile does not contain those packages. Recreate the Python environment on Linux instead of copying a Windows environment. The complete offline commands remain in the Linux readiness guide.
 
 ## Windows setup
 
@@ -81,7 +89,28 @@ The portable cluster was initialized with trust authentication and binds only to
 
 Run `erp-seed --demo` explicitly. It is allowed only when `ERP_ENVIRONMENT=development`, runs in one transaction and leaves an existing demo organization untouched on repeat. There are no automatic default accounts, startup seed hooks or production default database credentials.
 
-All nine accounts use the development-only password **`Demo-Only-2026!`**:
+Assign the initial demo password locally through `ERP_DEMO_PASSWORD` before the first seed. There is no built-in password, and the seeder never prints it. Choose 12–200 characters without surrounding whitespace and retain the value in your local password manager. The listed email addresses are fictitious account identifiers, not credentials by themselves.
+
+Bash, using a hidden prompt rather than a shell-history literal:
+
+```bash
+read -r -s -p "Choose a local demo password: " ERP_DEMO_PASSWORD
+printf '\n'
+export ERP_DEMO_PASSWORD
+python -m erp.seed --demo
+```
+
+PowerShell:
+
+```powershell
+$demoPassword = Read-Host 'Choose a local demo password' -AsSecureString
+$env:ERP_DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $demoPassword).Password
+python -m erp.seed --demo
+```
+
+An existing demo is unchanged by a repeat seed. To replace a previously assigned password, explicitly run `python -m erp.seed --demo --reset-demo-passwords` with the new local value. This development-only command updates only the nine demo accounts and revokes their sessions; it does not reset business data. Existing databases are not silently rotated by this code change. Unset the environment value when you finish using seed/browser/API tools. See [the credential review](docs/CREDENTIAL_REVIEW.md).
+
+The demo identities are:
 
 | Email | Role |
 | --- | --- |
@@ -123,7 +152,7 @@ The guard also rejects identical database names through different host spellings
 
 Coverage includes authentication, expired/inactive sessions, role enforcement, cross-tenant reads and writes, attendance and daylight-saving arithmetic, card activation and revocation, simultaneous stock reservations and payments, idempotency conflicts, posting/reversal invariants, database triggers, transaction rollback, malformed state transitions, CSRF, and API/web workflows.
 
-Optional browser smoke check (a seeded development server must already be running):
+Optional browser smoke check (a seeded development server must already be running, and `ERP_DEMO_PASSWORD` must be set to its locally assigned password):
 
 ```bash
 python scripts/ui_smoke.py --base-url http://127.0.0.1:8000
@@ -152,9 +181,11 @@ Install the optional `browser` requirements only when browser automation is need
 Use `POST /api/v1/auth/login` with an email/password JSON body to obtain an opaque bearer token. Pass `Authorization: Bearer <token>` to subsequent requests. `GET /api/v1/auth/me` lists accessible organizations. Tenant routes use `/api/v1/orgs/{organization_id}/…`; IDs from another organization yield 404, while inaccessible organizations yield 403.
 
 ```bash
-curl -s http://127.0.0.1:8000/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"admin@demo.example","password":"Demo-Only-2026!"}'
+export ERP_DEMO_EMAIL='admin@demo.example'
+# ERP_DEMO_PASSWORD must contain the password you assigned locally.
+python -c 'import json,os,sys; json.dump({"email":os.environ["ERP_DEMO_EMAIL"],"password":os.environ["ERP_DEMO_PASSWORD"]},sys.stdout)' | \
+  curl --fail --silent --show-error "$ERP_BASE_URL/api/v1/auth/login" \
+  -H 'Content-Type: application/json' --data-binary @-
 # Copy access_token and an organization ID returned by /api/v1/auth/me.
 curl http://127.0.0.1:8000/api/v1/orgs/ORG_ID/products \
   -H "Authorization: Bearer $TOKEN"

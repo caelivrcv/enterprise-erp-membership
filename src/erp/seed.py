@@ -1,6 +1,7 @@
 """Explicit development-only fictitious demo data. Never runs during application startup."""
 
 import argparse
+import os
 from datetime import UTC, datetime, time, timedelta
 
 from sqlalchemy import select
@@ -17,7 +18,6 @@ from erp.memberships import service as memberships
 from erp.platform.models import Organization, OrganizationUser, User
 from erp.platform.security import Actor, hasher
 
-DEMO_PASSWORD = "Demo-Only-2026!"
 PERSONAS = [
     ("platform", "Morgan Ellis", "organization_admin"),
     ("admin", "Alex Rivera", "organization_admin"),
@@ -31,6 +31,41 @@ PERSONAS = [
 ]
 
 
+def demo_password():
+    value = os.environ.get("ERP_DEMO_PASSWORD", "")
+    require(
+        12 <= len(value) <= 200 and value == value.strip(),
+        "demo_password_required",
+        "Set ERP_DEMO_PASSWORD to 12–200 characters without surrounding whitespace.",
+        422,
+    )
+    return value
+
+
+def reset_demo_passwords(db):
+    require(
+        get_settings().environment == "development",
+        "seed_disabled",
+        "Demo password changes are allowed only in development.",
+    )
+    password = demo_password()
+    emails = [f"{handle}@demo.example" for handle, _, _ in PERSONAS]
+    users = db.scalars(select(User).where(User.email.in_(emails))).all()
+    require(
+        len(users) == len(emails),
+        "demo_missing",
+        "Initialize the complete demo before rotating its passwords.",
+    )
+    from sqlalchemy import delete
+
+    from erp.platform.models import LoginSession
+
+    for user in users:
+        user.password_hash = hasher.hash(password)
+    db.execute(delete(LoginSession).where(LoginSession.user_id.in_([user.id for user in users])))
+    print(f"Updated {len(users)} demo accounts and revoked their sessions; the password was not printed.")
+
+
 def seed_demo(db):
     require(
         get_settings().environment == "development",
@@ -40,6 +75,7 @@ def seed_demo(db):
     if db.scalar(select(Organization.id).where(Organization.name == "Harbor Cooperative")):
         print("Demo organization already exists; no records changed.")
         return
+    password = demo_password()
     first = Organization(name="Harbor Cooperative", timezone="America/Guayaquil", currency="USD")
     second = Organization(name="Sierra Community", timezone="America/Guayaquil", currency="USD")
     db.add_all([first, second])
@@ -49,7 +85,7 @@ def seed_demo(db):
         user = User(
             email=f"{handle}@demo.example",
             name=name,
-            password_hash=hasher.hash(DEMO_PASSWORD),
+            password_hash=hasher.hash(password),
             platform_admin=handle == "platform",
         )
         db.add(user)
@@ -154,7 +190,7 @@ def seed_demo(db):
                 commerce.pay(db, actor, order.id, order.total_cents, "succeeded", "demo-pay-" + stage)
             if stage == "confirmed":
                 commerce.confirm(db, actor, order.id)
-    print("Created two fictitious organizations and nine demo accounts. Password: " + DEMO_PASSWORD)
+    print("Created two fictitious organizations and nine demo accounts using the locally supplied password.")
 
 
 def main():
@@ -164,14 +200,22 @@ def main():
     parser.add_argument(
         "--demo", action="store_true", required=True, help="Acknowledge demo-only accounts and credentials"
     )
-    parser.parse_args()
+    parser.add_argument(
+        "--reset-demo-passwords",
+        action="store_true",
+        help="Explicitly rotate only existing demo account passwords and revoke their sessions",
+    )
+    args = parser.parse_args()
     require(
         get_settings().environment == "development",
         "seed_disabled",
         "Set ERP_ENVIRONMENT=development to seed demo data.",
     )
     with SessionLocal.begin() as db:
-        seed_demo(db)
+        if args.reset_demo_passwords:
+            reset_demo_passwords(db)
+        else:
+            seed_demo(db)
 
 
 if __name__ == "__main__":

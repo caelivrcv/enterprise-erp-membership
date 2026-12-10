@@ -28,6 +28,9 @@ def main():
         help="Fail if the browser attempts any non-local request, including host-injected scripts",
     )
     args = parser.parse_args()
+    password = os.environ.get("ERP_DEMO_PASSWORD")
+    if not password:
+        parser.error("Set ERP_DEMO_PASSWORD to the locally assigned demo password before browser checks.")
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
@@ -58,7 +61,7 @@ def main():
         page.goto("/login")
         page.screenshot(path=str(output / "login-desktop.png"), full_page=True)
         page.get_by_label("Email address").fill("platform@demo.example")
-        page.get_by_label("Password", exact=True).fill("Demo-Only-2026!")
+        page.get_by_label("Password", exact=True).fill(password)
         page.get_by_role("button", name="Sign in", exact=True).click()
         page.wait_for_url("**/organizations")
         # The platform demo identity has explicit membership in both organizations.

@@ -170,6 +170,7 @@ export ERP_HTTP_PORT=8000
 export ERP_BASE_URL="http://127.0.0.1:$ERP_HTTP_PORT"
 export ERP_COOKIE_SECURE=false
 python -m alembic upgrade head
+# Supply ERP_DEMO_PASSWORD locally as described in README before first seeding.
 python -m erp.seed --demo
 python -m erp.seed --demo
 python -m alembic current
@@ -177,7 +178,7 @@ python -m alembic check
 python -m uvicorn erp.main:app --host 127.0.0.1 --port "$ERP_HTTP_PORT"
 ```
 
-The second seed call should report that demo data already exists and change no records. Use the development-only credentials in README. For another origin/port, update `ERP_BASE_URL` as well; it is embedded in QR verification links. The application itself requires only read access to its source/assets and a database connection. Tests, logs and screenshot output need a writable directory. These are local development commands, not a production credential/deployment policy.
+The second seed call should report that demo data already exists and change no records. Use the fictitious account email addresses in README and the password assigned locally through ERP_DEMO_PASSWORD. No password is embedded in README. For another origin/port, update `ERP_BASE_URL` as well; it is embedded in QR verification links. The application itself requires only read access to its source/assets and a database connection. Tests, logs and screenshot output need a writable directory. These are local development commands, not a production credential/deployment policy.
 
 ### 5. Run PostgreSQL tests and repository checks
 

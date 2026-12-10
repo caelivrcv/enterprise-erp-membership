@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-heading"><div><h1>Digital membership card</h1><p>Scan the code to check current membership validity.</p></div></div>
+<section class="membership-card"><div class="card-brand">{{ organization.name }}</div><h2>{{ member.name }}</h2><span class="status status-active">Active membership</span><img class="qr-code" src="/api/v1/orgs/{{ actor.org_id }}/members/{{ member.id }}/card.svg" width="240" height="240" alt="QR code for live membership verification"><p>Valid until {{ display(member.expires_at,'',labels,timezone) }}</p><small>Verification reveals validity and expiry only.</small></section>
+{% endblock %}

@@ -1,0 +1,2 @@
+{% extends 'base.html' %}
+{% block content %}<section class="panel error-panel"><span class="environment-pill">Error {{ status }}</span><h1>{{ title }}</h1><p>{{ message }}</p>{% if fields %}<ul>{% for field in fields %}<li>{{ field.field }}: {{ field.message }}</li>{% endfor %}</ul>{% endif %}<a href="/app" class="btn btn-primary">Return to workspace</a><a href="/organizations" class="btn btn-outline-secondary">Choose organization</a></section>{% endblock %}

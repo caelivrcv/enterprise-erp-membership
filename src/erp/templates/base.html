@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Enterprise ERP</title>
+  <link rel="stylesheet" href="/static/vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+{% if actor %}
+<aside class="sidebar" aria-label="Primary navigation">
+  <a class="brand" href="/app"><span class="brand-mark" aria-hidden="true">E</span><span>Enterprise<span class="brand-sub">ERP & Membership</span></span></a>
+  <a class="org-switch" href="/organizations"><span class="org-avatar" aria-hidden="true">{{ organization.name[:1] }}</span><span>{{ organization.name }}<small>Switch organization</small></span></a>
+  <nav>
+  {% if actor.allows('dashboard') %}<a href="/app" {% if request.url.path == '/app' %}aria-current="page"{% endif %}>Operations overview</a>{% endif %}
+  {% for group, names in [('People', ['employees','departments','positions','shifts','attendance']), ('Membership', ['plans','members']), ('Commercial', ['products','warehouses','stock','orders','payments']), ('Finance', ['accounts','journals']), ('Administration', ['users','audit'])] %}
+    {% set visible = namespace(value=false) %}
+    {% for key in names %}{% if actor.allows(resources[key].permission) %}{% set visible.value = true %}{% endif %}{% endfor %}
+    {% if visible.value %}<div class="nav-group">{{ group }}</div>
+      {% for key in names %}{% if actor.allows(resources[key].permission) %}<a href="/app/{{ key }}" {% if request.url.path.startswith('/app/' ~ key) %}aria-current="page"{% endif %}>{{ resources[key].title }}</a>{% endif %}{% endfor %}
+      {% if group == 'Finance' %}<a href="/app/ledger" {% if request.url.path == '/app/ledger' %}aria-current="page"{% endif %}>General ledger</a>{% endif %}
+    {% endif %}
+  {% endfor %}
+  <div class="nav-group">Self-service</div><a href="/self" {% if request.url.path == '/self' %}aria-current="page"{% endif %}>My workspace</a>
+  </nav>
+  <div class="sidebar-footer">Local development<span>Initial functional release · 0.1</span></div>
+</aside>
+{% endif %}
+<div class="shell {% if not actor %}shell-public{% endif %}">
+  <header class="topbar">
+    <div>{% if actor %}<button type="button" class="btn menu-toggle" aria-label="Toggle navigation" aria-expanded="false">Menu</button><span class="context-label">{{ actor.role|humanize }}</span>{% else %}<a class="public-brand" href="/">Enterprise ERP</a>{% endif %}</div>
+    {% if auth %}<div class="user-menu"><span>{{ auth.user.name }}</span><form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ auth.session.csrf }}"><button class="btn btn-sm btn-outline-secondary">Sign out</button></form></div>{% endif %}
+  </header>
+  <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+  <footer class="page-footer">Enterprise ERP & Membership Ecosystem <span>Fictitious data · Simulated payments</span></footer>
+</div>
+</body>
+</html>

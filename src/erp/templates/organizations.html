@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-heading"><div><h1>Choose your organization</h1><p>Each workspace has its own records, roles and operational history.</p></div>{% if auth.user.platform_admin %}<a href="/organizations/new" class="btn btn-primary">Create organization</a>{% endif %}</div>
+<div class="organization-grid">{% for org in organizations %}<article class="panel organization-card"><div class="org-avatar">{{ org.name[:1] }}</div><h2>{{ org.name }}</h2><p>{{ org.timezone }}<br>{{ org.currency }}</p><form action="/organizations/select" method="post"><input type="hidden" name="csrf" value="{{ auth.session.csrf }}"><input type="hidden" name="org_id" value="{{ org.id }}"><button class="btn btn-primary">Open workspace</button></form></article>{% else %}<div class="empty-state"><h2>No organization access</h2><p>Ask your organization administrator to add your account.</p></div>{% endfor %}</div>
+{% endblock %}

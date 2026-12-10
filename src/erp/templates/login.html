@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="login-layout">
+  <section class="login-intro"><span class="brand-mark" aria-hidden="true">E</span><h1>One workspace.<br>Connected operations.</h1><p>Manage your people, memberships, inventory and financial records with a shared operational history.</p><div class="login-domains"><span>People & attendance</span><span>Membership & benefits</span><span>Sales & finance</span></div></section>
+  <section class="login-panel"><h2>Sign in</h2><p class="text-secondary">Use your organization account to continue.</p>
+    {% if errors %}<div role="alert" class="alert alert-danger">{% for error in errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+    <form method="post" action="/login"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="mb-4"><label class="form-label" for="email">Email address</label><input class="form-control" type="email" name="email" id="email" required autocomplete="username" maxlength="254"></div>
+      <div class="mb-4"><label class="form-label" for="password">Password</label><input class="form-control" type="password" name="password" id="password" required autocomplete="current-password" maxlength="200"></div>
+      <button class="btn btn-primary w-100">Sign in</button>
+    </form><p class="login-note">Development credentials and setup instructions are in the project README.</p>
+  </section>
+</div>
+{% endblock %}

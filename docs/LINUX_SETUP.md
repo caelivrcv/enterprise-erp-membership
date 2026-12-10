@@ -1,8 +1,8 @@
-# Linux setup and compatibility notes
+# Linux development setup
 
-This guide describes local development with Python 3.12 and PostgreSQL, including offline installation and non-root database startup. It is independent of any hosting or evaluation service. Example paths, database names and URLs are placeholders to configure locally.
+This guide covers Python 3.12 installation, PostgreSQL configuration, migrations, development seeding, application startup and tests. Example paths, database names and URLs are placeholders to configure locally.
 
-Historical verification was performed on Windows. The documented Linux procedure has not been executed on a Linux host; package availability, native-library compatibility and browser operation must be verified on the machine where the application will run. Editing this documentation does not establish a new runtime or external-scanner result.
+The application has been tested on Windows; Linux runtime execution remains unverified. Check package availability, native-library compatibility and browser operation on your Linux machine before relying on this setup.
 
 ## Prerequisites and compatibility
 
@@ -68,7 +68,7 @@ python -m pip install --no-index --find-links "$WHEELHOUSE" \
 
 Choose one source. Substitute `requirements/runtime.txt` for application-only use, and add `requirements/browser.txt` only for browser automation. Index metadata must lead to reachable artifacts. A different wheel hash needs review and deliberate relocking, not an ignored mismatch.
 
-With an already populated Linux uv cache, `uv sync --frozen --offline --extra test --extra quality` is another option. That editable-install route also needs cached build dependencies. Do not infer Linux installation success from the historical Windows cache-only check.
+With an already populated Linux uv cache, `uv sync --frozen --offline --extra test --extra quality` is another option. That editable-install route also needs cached build dependencies. A populated Windows cache does not establish Linux package availability.
 
 ## 3. Configure PostgreSQL
 
@@ -134,15 +134,18 @@ export ERP_HTTP_PORT=8000
 export ERP_BASE_URL="http://127.0.0.1:$ERP_HTTP_PORT"
 export ERP_COOKIE_SECURE=false
 python -m alembic upgrade head
-# Supply ERP_DEMO_PASSWORD locally using README's hidden prompt before first seeding.
+read -r -s -p "Choose a local demo password: " ERP_DEMO_PASSWORD
+printf '\n'
+export ERP_DEMO_PASSWORD
 python -m erp.seed --demo
+# Repeating the seed does not change an existing demo organization.
 python -m erp.seed --demo
 python -m alembic current
 python -m alembic check
 python -m uvicorn erp.main:app --host 127.0.0.1 --port "$ERP_HTTP_PORT"
 ```
 
-Repeat seeding is a no-op. Use the fictitious email identifiers in README with the password assigned locally; no demo password is embedded here. The [credential review](CREDENTIAL_REVIEW.md) explains explicit development-only rotation and remaining historical exposure. Do not seed or rotate accounts in production.
+Choose 12–200 characters without surrounding whitespace and retain the password in your local password manager. Use the fictitious email identifiers under [Demo accounts](../README.md#demo-accounts) with this locally assigned value. To deliberately rotate the nine existing demo accounts and revoke their sessions, supply a new local value and run `python -m erp.seed --demo --reset-demo-passwords`. Repeat seeding without that flag is a no-op. Both operations require development mode; never seed or rotate accounts in production. Unset `ERP_DEMO_PASSWORD` when finished with seed, browser and API tools.
 
 The application needs read access to source/assets and database access. Test output and a user-owned database cluster need writable locations. To stop only a cluster you own, use `"$ERP_PG_BIN/pg_ctl" -D "$ERP_PGDATA" stop -m fast`. Never stop a shared server as part of these instructions.
 
@@ -175,18 +178,12 @@ python scripts/ui_smoke.py --base-url "$ERP_BASE_URL" --fail-on-external-request
 
 These commands show default Chrome, an explicit executable, and strict external-request checking; choose the appropriate invocation. `ERP_DEMO_PASSWORD` must contain the locally assigned value. Non-local requests are blocked in every mode. Strict mode additionally fails on attempted external requests, including host-injected scripts. Reports contain origin summaries rather than query strings/tokens. Preserve that check and investigate an unexpected origin instead of suppressing it.
 
-## Recorded verification and remaining limits
+## Source distribution
 
-Historical Windows checks recorded 54 initial tests and then 70 portability checks, both with 97% application statement coverage. A fresh Windows environment installed 44 third-party packages from its cache with networking disabled, hashes enforced and binary packages required. This is Windows evidence, not proof of Linux package availability. The later credential correction recorded 76 passing tests and is detailed in [CREDENTIAL_REVIEW.md](CREDENTIAL_REVIEW.md).
+Create source archives from a reviewed commit rather than copying the development directory:
 
-Those checks covered real PostgreSQL concurrency/rollback, fresh and repeat migrations, seed behavior, source imports, application startup/restart, UI workflows and mobile layouts. Existing development business data was preserved. Strict browser checks encountered host-injected requests; successful workflows with those requests blocked do not establish a zero-attempt network trace. No Linux execution, specific package-index availability, workload benchmark or external upload-scanner acceptance is claimed. See [VERIFICATION.md](VERIFICATION.md) for the original record and [LIMITATIONS.md](LIMITATIONS.md) for application boundaries.
+```bash
+git archive --format=zip --output=../enterprise-erp-membership-source.zip main
+```
 
-## Source packaging
-
-Package reviewed source, migrations, tests, scripts, documentation, dependency files, the root license and required third-party assets/notices. Exclude `.env`, virtual environments, local runtimes, database data, caches, keys, logs, coverage and browser artifacts. Inspect tracked and untracked files; ignore rules do not remove already tracked material. Use a commit archive for a source-only handoff rather than copying a development directory. Git history requires separate credential review before public disclosure.
-
-## Public documentation review
-
-Before this edit, reported line 77 described placeholder substitution, non-root execution, environment portability and the boundary of Linux test evidence. It contained no credential values, real server endpoints, organization-specific configuration or proprietary instructions. The finding therefore appears to be a false positive for confidential material.
-
-The guide does not need machine inventory, local audit database identifiers, personal checkout locations, selected troubleshooting ports, security-software identifiers or service-specific evaluation assumptions. Those details were replaced with generic instructions and explicit variables. Package integrity checks, PostgreSQL authentication, destructive-test isolation and verification caveats remain intact. The external scanner has not been rerun, and no acceptance result is asserted.
+An archive includes tracked files, so review them first. Keep local `.env` files, passwords, virtual environments, runtime binaries, database data, caches, private keys, logs and test/browser output out of Git. Recreate Linux environments and database clusters locally. Preserve the [root MIT license](../LICENSE) and [third-party licenses and notices](../src/erp/static/vendor/README.md). A source archive excludes Git history; it does not erase earlier disclosures from the repository. See [the credential warning](../README.md#demo-accounts) before using an older checkout.

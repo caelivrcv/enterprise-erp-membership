@@ -9,7 +9,7 @@ These files are generated from `uv.lock`. Each includes runtime dependencies plu
 
 The source checkout is run with `PYTHONPATH=src`, avoiding Hatchling/build isolation. The files do not bundle any wheels. Use a configured package index or platform-compatible wheelhouse; locked Linux wheel tags do not establish availability from a particular index. `--only-binary=:all:` prevents compilation; resolve missing wheels through a reviewed dependency/setup change rather than silently installing extra system packages.
 
-See [the Linux setup and compatibility guide](../docs/ALIGNERR_LINUX_READINESS.md) for installation commands. To regenerate without changing versions (requires existing uv and cached resolution metadata):
+See [the Linux setup and compatibility guide](../docs/LINUX_SETUP.md) for installation commands. To regenerate without changing versions (requires existing uv and cached resolution metadata):
 
 ```bash
 uv lock --check --offline

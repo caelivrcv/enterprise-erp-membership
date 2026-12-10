@@ -24,7 +24,7 @@ Use Python 3.12, an existing PostgreSQL server and a configured package index or
 
 Before first seeding, supply `ERP_DEMO_PASSWORD` using the hidden prompt under [Demo accounts](#demo-accounts).
 
-Read [the Linux setup and compatibility guide](docs/ALIGNERR_LINUX_READINESS.md) for prerequisites, non-root PostgreSQL initialization, verification boundaries and complete commands. Run commands from the checkout root:
+Read [the Linux setup and compatibility guide](docs/LINUX_SETUP.md) for prerequisites, non-root PostgreSQL initialization, verification boundaries and complete commands. Run commands from the checkout root:
 
 ```bash
 python3.12 -m venv .venv
@@ -55,7 +55,7 @@ Editable installation requires the build dependencies to be supplied first:
 python -m pip install -e '.[test,quality]'
 ```
 
-Offline setup needs cached packages for the target platform. The lockfile does not contain those packages. Recreate the Python environment on Linux instead of copying a Windows environment. The complete offline commands remain in the Linux readiness guide.
+Offline setup needs cached packages for the target platform. The lockfile does not contain those packages. Recreate the Python environment on Linux instead of copying a Windows environment. The complete offline commands are in the [Linux setup guide](docs/LINUX_SETUP.md).
 
 ## Windows setup
 
@@ -97,7 +97,9 @@ $env:ERP_DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', $demoPassword).
 python -m erp.seed --demo
 ```
 
-An existing demo is unchanged by a repeat seed. To replace a previously assigned password, explicitly run `python -m erp.seed --demo --reset-demo-passwords` with the new local value. This development-only command updates only the nine demo accounts and revokes their sessions; it does not reset business data. Existing databases are not silently rotated by this code change. Unset the environment value when you finish using seed/browser/API tools. See [the credential review](docs/CREDENTIAL_REVIEW.md).
+An existing demo is unchanged by a repeat seed. To replace a previously assigned password, explicitly run `python -m erp.seed --demo --reset-demo-passwords` with the new local value. This development-only command updates only the nine demo accounts and revokes their sessions; it does not reset business data. Existing databases are not silently rotated by this code change. Unset the environment value when you finish using seed/browser/API tools.
+
+Earlier commits contained fixed development passwords. Treat those values as disclosed, never reuse them, and deliberately rotate any existing demo accounts that still use them. Removing literals from the current source does not revoke credentials or remove them from Git history.
 
 The demo identities are:
 
@@ -149,7 +151,7 @@ python scripts/ui_smoke.py --base-url http://127.0.0.1:8000
 python scripts/ui_smoke.py --base-url http://127.0.0.1:8000 --executable-path "$CHROME_BIN"
 ```
 
-Install the optional `browser` requirements only when browser automation is needed. No Chromium or OS-package download is required. The smoke check verifies desktop/mobile layouts, organization switching, logout, local Swagger UI, the line editor and live QR verification, and saves artifacts under ignored `test-results/ui/`. It blocks all non-local browser requests and reports attempted external origins; add `--fail-on-external-request` for strict auditing. Host-injected requests can fail strict mode even when workflows succeed with those requests blocked; investigate the report rather than weakening the check. It does not change business records. See [verification notes](docs/VERIFICATION.md) and [the Linux guide](docs/ALIGNERR_LINUX_READINESS.md).
+Install the optional `browser` requirements only when browser automation is needed. No Chromium or OS-package download is required. The smoke check verifies desktop/mobile layouts, organization switching, logout, local Swagger UI, the line editor and live QR verification, and saves artifacts under ignored `test-results/ui/`. It blocks all non-local browser requests and reports attempted external origins; add `--fail-on-external-request` for strict auditing. Host-injected requests can fail strict mode even when workflows succeed with those requests blocked; investigate the report rather than weakening the check. It does not change business records. See [the Linux setup guide](docs/LINUX_SETUP.md#6-optional-browser-checks).
 
 ## Routes and API use
 
@@ -212,4 +214,4 @@ Read [architecture and invariants](docs/ARCHITECTURE.md), [known limitations](do
 ## License
 
 Original project code is licensed under the [MIT License](LICENSE).
-Third-party assets retain their included licenses and notices.
+Third-party assets retain their [included licenses and attribution notices](src/erp/static/vendor/README.md).

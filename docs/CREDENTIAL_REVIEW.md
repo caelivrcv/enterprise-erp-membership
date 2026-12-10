@@ -29,14 +29,14 @@ Both commands require development mode; the existing `--demo` acknowledgement re
 
 ## Verification
 
-New, separately named PostgreSQL 17.9 audit databases were used. Missing-password CLI seeding failed before writing any users; first/repeat seed, explicit rotation, session revocation, login with the new value and unchanged order counts passed. The full suite passed **76 tests**, with **97% application statement coverage**. Local Chrome workflows passed with external requests blocked; host-injected Kaspersky requests remain a documented browser-environment limitation. Ruff, formatting, compilation and Alembic schema checks were also run for the corrections. No existing development database was reset or rotated.
+New, separately named PostgreSQL 17.9 audit databases were used. Missing-password CLI seeding failed before writing any users; first/repeat seed, explicit rotation, session revocation, login with the new value and unchanged order counts passed. The full suite passed **76 tests**, with **97% application statement coverage**. Local Chrome workflows passed with external requests blocked; attempted host-injected requests remain a browser-environment limitation for strict network checks. Ruff, formatting, compilation and Alembic schema checks were also run for the corrections. No existing development database was reset or rotated.
 
 ## Fresh source-only ZIP
 
-After fetching the corrected main branch and confirming its commit, create the archive from that commit, not from the Windows working directory:
+After fetching the corrected main branch and confirming its commit, run from the checkout root and create an archive from the committed source rather than copying the development directory:
 
-```powershell
-git -C 'D:\Projects\enterprise-erp-membership' archive --format=zip --output="$env:USERPROFILE\Downloads\enterprise-erp-membership-clean.zip" main
+```bash
+git archive --format=zip --output=../enterprise-erp-membership-source.zip main
 ```
 
-This includes tracked source at `main` without `.git` history, ignored credentials, databases, virtual environments or browser reports. Remove any previous ZIP before uploading the newly generated one. Run that new archive through Alignerr to determine acceptance; these changes do not establish a scanner result.
+This includes tracked source at `main` without `.git` history, ignored credentials, databases, virtual environments or browser reports. Choose a fresh output filename and verify its commit rather than reusing an older upload. Run the new archive through the external scanner to determine acceptance; these changes do not establish a scanner result.

@@ -1,82 +1,42 @@
-# Alignerr Linux compatibility and repository readiness audit
+# Linux setup and compatibility notes
 
-Audit date: **10 December 2026**. Scope: the existing release 0.1.0 checkout; no ERP features, migration revisions or business-state rules were changed. No Docker, package-manager installation, public package download, NuGet, push, upload or ZIP creation was used for this audit.
+This guide describes local development with Python 3.12 and PostgreSQL, including offline installation and non-root database startup. It is independent of any hosting or evaluation service. Example paths, database names and URLs are placeholders to configure locally.
 
-Repository note: the Git findings below describe the checkout before its initial repository import. They are retained as historical audit evidence, not as a claim that Git metadata remains absent in a clone. The Linux environment blockers remain applicable.
+Historical verification was performed on Windows. The documented Linux procedure has not been executed on a Linux host; package availability, native-library compatibility and browser operation must be verified on the machine where the application will run. Editing this documentation does not establish a new runtime or external-scanner result.
 
-## Assessment
+## Prerequisites and compatibility
 
-**The source is prepared for a restricted Linux handoff, conditional on the supplied environment. Linux runtime readiness is not yet verified.** The original Windows claims were independently reproduced: 54 tests passed with 97% application statement coverage. After portability and destructive-test safety improvements, **70 tests passed with 97% application statement coverage** on real PostgreSQL.
-
-A fresh Windows environment installed all 44 third-party packages needed for the combined runtime/test/quality/browser checks using only the existing uv cache, with networking disabled, hashes enforced and binary packages required. The project was then run directly from `src`, without installing the project or its build backend. This proves **Windows cache-based offline installation**, not installation from the unknown target mirror or availability of Linux wheels there.
-
-The existing development data was preserved: before/after row counts and SHA-256 fingerprints matched for **24 non-session tables**, including the migration version table. Browser login/logout necessarily changes session rows, which were excluded. Existing application and PostgreSQL processes were not restarted; only a separate audit application was restarted.
-
-## Environment compatibility matrix
-
-| Requirement | Evidence / current status | Target Linux prerequisite |
-| --- | --- | --- |
-| Python 3.12 | Windows CPython 3.12.10 verified | Supplied 3.12 interpreter with usable venv/pip, or supplied uv/environment |
-| Linux execution | No suitable local distribution; WSL lists only `docker-desktop` | Direct execution on the target remains required; Docker's internal distribution was not used |
-| 4 cores / 16 GB / 200 GB | No target-sized performance/load benchmark | Resources do not establish throughput or concurrency guarantees |
-| PostgreSQL | Local Windows PostgreSQL 17.2; actual locks, constraints and rollback tested | Supplied server/binaries, accessible credentials and separately named development/test databases |
-| Manual PostgreSQL startup | Procedure below uses existing binaries and a user-owned cluster | Non-root user, writable directories, free unprivileged port/socket; no systemd requirement |
-| Python package mirror | Target URL, credentials, package inventory, architecture and libc unknown | Every selected locked package must have a compatible, reachable wheel |
-| Offline installation | Fresh Windows cache-only install passed | Linux mirror/wheelhouse installation remains unverified |
-| Native extensions | Linux wheel tags are recorded in the lock metadata | Matching CPython 3.12/ABI, CPU architecture and libc; metadata is not a mirror availability test |
-| Chrome | Installed Windows Chrome verified; no Chromium download | Existing Linux Chrome must launch headlessly with its OS libraries and normal sandbox support |
-| Browser tooling | Optional Playwright 1.65.3 verified on Windows | Matching Playwright wheel must be supplied only if automation is needed |
-| UI assets | Bootstrap 5.3.3 and Swagger UI 5.18.2 remain local | No CDN or font download needed for application UI/docs |
-| Paths | Package-relative `pathlib` assets; static case-sensitive `erp` import-path audit passed | Run maintenance commands from the checkout root; writable output location for tests/screenshots |
-| Ports | Existing app 8010 / PostgreSQL 55432; audit app used 8012 | Choose available ports and set the database URL and `ERP_BASE_URL` consistently |
-| Git | `.git` is absent; `git status --short` fails | Tracked/untracked history cannot be certified until an actual repository is supplied/initialized by its owner |
-
-## Issues discovered and changes made
-
-| Finding | Minimum change |
+| Component | Requirement or verification boundary |
 | --- | --- |
-| README required `sudo`, `apt` and `systemctl` | Replaced the Linux quickstart with supplied-package/source execution and linked this non-root procedure |
-| All development tooling was bundled together | Added separate `test`, `quality` and `browser` extras; kept `dev` for compatibility |
-| Public artifact URLs in `uv.lock` cannot establish mirror compatibility | Preserved locked versions; exported hashed, index-independent requirements for pip/mirrors/wheelhouses |
-| Editable install may fetch unpinned build dependencies | Added a tested source-run procedure using `PYTHONPATH=src`; no Hatchling dependency for that path |
-| Plain `DATABASE_URL` and common PostgreSQL URL schemes were unsupported | Added alias/normalization; environment-over-dotenv and ERP-name precedence are tested |
-| Test guard compared literal host/port strings | Rejects equal development/test database names even through aliases; rejects database/service overrides and ambiguous host/port duplication; checks the actual connected database before migrations |
-| Socket-only local servers need query-based socket/port parameters | Supported by the guard when unambiguous; URL validation is tested, actual Linux socket connectivity is not |
-| Browser script defaulted to downloaded Chromium | Defaults to installed Chrome and supports an explicit executable path |
-| Browser audit did not examine outgoing requests or switching/logout | Blocks all non-local requests, reports origins, and checks both organizations, logout and live QR verification |
-| Ignore rules missed environment variants, keys, logs and tooling output | Expanded `.gitignore`; retained `.env.example`; no existing source/data was removed |
-| No actual Git repository | Reported as a readiness limitation; no history or timestamps were fabricated |
+| Python | Python 3.12 with venv/pip, or an existing compatible environment |
+| PostgreSQL | A running local server or existing server binaries; PostgreSQL 17 was used for the recorded checks |
+| Database access | Separate development and disposable test databases, with migration privileges in their application schemas |
+| Python packages | Compatible wheels from a configured package index, local wheelhouse or populated platform-compatible cache |
+| Native packages | Match Python ABI, CPU architecture and libc; lockfile wheel tags do not prove availability from a particular index |
+| Chrome | Optional for browser checks; use an installed browser with its required libraries and normal sandbox support |
+| Filesystem | Readable source/assets and writable locations for the environment, test output and any user-owned database cluster |
+| Resources | No workload-sized load benchmark has been performed; size the environment for the intended workload |
 
-Files changed: `pyproject.toml`, `uv.lock`, `src/erp/core/config.py`, `tests/conftest.py`, `.env.example`, `.gitignore`, `scripts/ui_smoke.py`, README and the small documentation cross-references. Added: `tests/db_safety.py`, `tests/test_portability.py`, `requirements/{runtime,test,quality,browser}.txt`, `requirements/README.md` and this report. No migration files or domain services were edited for this audit.
+The application does not require Docker, a cloud account or runtime asset downloads. Bootstrap and Swagger UI are served from the repository. No system package manager, privileged service manager or browser download is invoked below. If a required tool is missing, arrange its installation through the machine's normal administration process before continuing.
 
-## Required and optional packages
+## Dependency sets and native wheels
 
-The application directly requires FastAPI, Uvicorn, SQLAlchemy, Alembic, psycopg with its binary extra, Pydantic, pydantic-settings, Jinja2, python-multipart, Argon2, qrcode and tzdata. Transitive packages and exact hashes are in `uv.lock` and the exports.
+The hashed requirements are exported from `uv.lock` without index URLs or an editable project requirement. Each optional set includes runtime dependencies:
 
-| Dependency set | Contents | Export entries before platform markers |
-| --- | --- | --- |
-| `requirements/runtime.txt` | Application and migrations | 32 |
-| `requirements/test.txt` | Runtime + pytest 9.2.0, pytest-cov 7.1.0, HTTPX 0.29.0, python-dotenv 1.2.4 | 42 |
-| `requirements/quality.txt` | Runtime + Ruff 0.17.6 | 33 |
-| `requirements/browser.txt` | Runtime + Playwright 1.65.3 | 33 |
+- `requirements/runtime.txt`: application and migrations.
+- `requirements/test.txt`: runtime, pytest, coverage and HTTP test client; no Playwright.
+- `requirements/quality.txt`: runtime and Ruff.
+- `requirements/browser.txt`: runtime and Playwright; browser binaries are not included.
 
-These are combined sets; each includes runtime. Actual installed counts depend on markers. Pytest does not need Playwright or Chrome. Runtime needs neither pytest nor Ruff. `qrcode` produces SVG without Pillow or a system image library. `tzdata` supplies timezone data without requiring OS timezone-package installation.
+Source execution with `PYTHONPATH=src` avoids fetching Hatchling for an editable build. Normal editable installation still needs the build dependencies in `pyproject.toml`. Offline uv synchronization needs a compatible cache, including build dependencies; a lockfile alone does not supply packages.
 
-Important native-wheel constraints:
+Native wheel compatibility matters for psycopg-binary, pydantic-core, Argon2 bindings, cffi, greenlet and MarkupSafe. Optional tooling also has platform-specific packages. The locked x86_64 Argon2 wheel is tagged manylinux 2.26/2.28 and greenlet is tagged 2.24/2.28. Check architecture and libc instead of assuming Windows or musllinux artifacts can run on a glibc-based Linux system. Source builds may require additional compilers/libraries; binary-only installation deliberately fails if suitable wheels are unavailable.
 
-- `psycopg-binary==3.3.10` supplies a platform-specific bundled libpq driver. Do not assume a Windows binary wheel works on Linux.
-- `pydantic-core==2.50.5` needs a compatible wheel; building from source requires Rust, which this procedure does not install.
-- `argon2-cffi-bindings==26.2.0`, `cffi==2.1.1`, `greenlet==3.5.6` and `MarkupSafe==3.0.4` have native components. The locked x86_64 glibc Argon2 wheel is tagged manylinux 2.26/2.28; the greenlet wheel is tagged 2.24/2.28. Target architecture/libc must be checked. Musllinux artifacts in metadata do not establish target compatibility.
-- SQLAlchemy has both native and pure-Python wheel artifacts in the lock. Coverage, Ruff and Playwright also have platform-dependent artifacts, but are optional tooling.
-- Normal project installation uses Hatchling/build isolation, which is not part of the runtime exports. The source-run path avoids that extra offline bootstrap requirement.
+The version ranges in `pyproject.toml` are not a tested downgrade matrix. Do not silently substitute older packages, disable hash checks or add an unapproved fallback index. The database adapter uses FastAPI's function-scoped dependency API. Incompatible packages require an explicitly reviewed dependency change.
 
-The pinned package versions were not upgraded during this audit. The broad version ranges in `pyproject.toml` are **not a tested downgrade matrix**. If the target mirror lacks a pinned package/wheel, stop and record the exact package/platform error. No older FastAPI, alternate driver or source-build workaround is certified here. In particular, the database dependency uses FastAPI's function-scoped dependency API, which a mirror's older FastAPI may lack.
+## 1. Create a Python environment
 
-## Restricted Linux initialization: exact steps
-
-The following commands are the target procedure, **not a claim that they were executed on Linux**. Replace the checkout path and supplied mirror/connection values. Use a normal non-root account. Do not copy `.venv`, `.runtime` or the Windows cache into the VM.
-
-### 1. Check supplied tools and create a local Python environment
+Run maintenance commands from the checkout root. Use a normal non-root account and create an environment for this operating system; do not copy a Windows virtual environment or local runtime directory.
 
 ```bash
 cd /path/to/enterprise-erp-membership
@@ -87,44 +47,46 @@ python -m pip --version
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 ```
 
-If venv/ensurepip/pip is absent, use the environment/installer supplied by the VM owner. There is no automatic apt/sudo/public-download fallback. `uv` is an alternative only if already supplied.
+## 2. Install from one configured package source
 
-### 2. Install only from the supplied source
-
-For an approved reachable package mirror:
+For a configured package index:
 
 ```bash
-: "${PACKAGE_MIRROR_URL:?Set the supplied package mirror URL}"
+: "${PACKAGE_MIRROR_URL:?Set your package index URL}"
 PIP_CONFIG_FILE=/dev/null PIP_EXTRA_INDEX_URL='' \
   python -m pip install --index-url "$PACKAGE_MIRROR_URL" \
   --only-binary=:all: --require-hashes -r requirements/test.txt -r requirements/quality.txt
 ```
 
-For a supplied, platform-compatible wheelhouse with no package-index access:
+For an existing Linux wheelhouse without index access:
 
 ```bash
-: "${WHEELHOUSE:?Set the supplied Linux wheelhouse directory}"
+: "${WHEELHOUSE:?Set your Linux wheelhouse directory}"
 python -m pip install --no-index --find-links "$WHEELHOUSE" \
   --only-binary=:all: --require-hashes -r requirements/test.txt -r requirements/quality.txt
 ```
 
-Choose **one** installation source. For application-only use, substitute `requirements/runtime.txt`. Add `requirements/browser.txt` only for browser automation. Export files contain no direct URLs or index directives. The mirror must also serve its artifact URLs internally; metadata pointing at unreachable public artifacts is insufficient. Do not bypass hashes or add a public extra index. A repackaged wheel with a different hash needs explicit review/relocking, not an ignored hash mismatch.
+Choose one source. Substitute `requirements/runtime.txt` for application-only use, and add `requirements/browser.txt` only for browser automation. Index metadata must lead to reachable artifacts. A different wheel hash needs review and deliberate relocking, not an ignored mismatch.
 
-An existing Linux uv cache can alternatively be used with `uv sync --frozen --offline --extra test --extra quality`; that path also needs cached build dependencies for editable installation. The wheelhouse/source-run procedure above avoids the build backend. No Linux cache or mirror was provided to this audit.
+With an already populated Linux uv cache, `uv sync --frozen --offline --extra test --extra quality` is another option. That editable-install route also needs cached build dependencies. Do not infer Linux installation success from the historical Windows cache-only check.
 
-### 3. Use an existing server, or initialize a user-owned cluster
+## 3. Configure PostgreSQL
 
-**Existing server:** obtain its actual host/socket, port, username and two separately named databases. A role need not be a system administrator, but must own or have the migration privileges for its application schema. If it cannot create databases, the VM owner must provide them. Do not reset the existing server or alter its authentication.
+### Existing server
 
-**Optional new local cluster:** only if the installed server binaries and a writable directory are available. `ERP_PG_BIN` is the directory containing `initdb`, `pg_ctl`, `psql`, `createdb` and `pg_isready` (for example `/usr/lib/postgresql/17/bin`, if that path actually exists):
+Use its configured host or socket, port, role and two separately named databases. The role must have migration privileges in the application schema. If it cannot create databases, have the database administrator create them. Do not reset an existing server or alter its authentication for this setup.
+
+### Optional user-owned local cluster
+
+Use this only with existing PostgreSQL binaries and a directory you own. `ERP_PG_BIN` must contain `initdb`, `pg_ctl`, `psql`, `createdb` and `pg_isready`. Choose an unused local port in `ERP_PGPORT` before continuing.
 
 ```bash
-: "${ERP_PG_BIN:?Set the existing PostgreSQL binary directory}"
+: "${ERP_PG_BIN:?Set your PostgreSQL binary directory}"
+: "${ERP_PGPORT:?Choose an unused local PostgreSQL port}"
 test -x "$ERP_PG_BIN/initdb"
 test -x "$ERP_PG_BIN/pg_ctl"
 export ERP_PGDATA="$HOME/.local/share/enterprise-erp/pgdata"
 export ERP_PGSOCKET="$HOME/.local/share/enterprise-erp/socket"
-export ERP_PGPORT=55432
 umask 077
 mkdir -p "$ERP_PGSOCKET"
 if [ ! -f "$ERP_PGDATA/PG_VERSION" ]; then
@@ -137,16 +99,14 @@ if ! "$ERP_PG_BIN/pg_ctl" -D "$ERP_PGDATA" status >/dev/null 2>&1; then
     -o "-h 127.0.0.1 -p $ERP_PGPORT -k $ERP_PGSOCKET" start
 fi
 "$ERP_PG_BIN/pg_isready" -h "$ERP_PGSOCKET" -p "$ERP_PGPORT" -U "$(id -un)"
-# First initialization only; if already present, use the existing databases.
+# First initialization only; use existing databases if they are already present.
 "$ERP_PG_BIN/createdb" -h "$ERP_PGSOCKET" -p "$ERP_PGPORT" -U "$(id -un)" erp_dev
 "$ERP_PG_BIN/createdb" -h "$ERP_PGSOCKET" -p "$ERP_PGPORT" -U "$(id -un)" erp_test
 ```
 
-This uses peer authentication on a private Unix socket as the current OS/database user, with no password or sudo requirement. TCP password access is not configured by this procedure. `initdb` cannot run as root. If binaries, shared libraries, ownership, socket access or startup permissions are missing, those are environmental blockers; do not install system packages or reuse another populated cluster's data directory.
+This uses peer authentication on a user-owned Unix socket. It does not configure a TCP password. `initdb` cannot run as root. Keep socket/data directories private, never reuse another populated cluster's directory, and resolve missing binaries, libraries or permissions before proceeding.
 
-### 4. Configure connections and initialize the application
-
-For the user-owned socket cluster above:
+For that socket cluster:
 
 ```bash
 unset ERP_DATABASE_URL
@@ -154,7 +114,7 @@ export DATABASE_URL="postgresql+psycopg://$(id -un)@/erp_dev?host=$ERP_PGSOCKET&
 export ERP_TEST_DATABASE_URL="postgresql+psycopg://$(id -un)@/erp_test?host=$ERP_PGSOCKET&port=$ERP_PGPORT"
 ```
 
-For a supplied TCP server, use its values instead:
+Alternatively, use your existing TCP server's values:
 
 ```bash
 unset ERP_DATABASE_URL
@@ -162,7 +122,11 @@ export DATABASE_URL='postgresql+psycopg://USER:PASSWORD@HOST:PORT/erp_dev'
 export ERP_TEST_DATABASE_URL='postgresql+psycopg://USER:PASSWORD@HOST:PORT/erp_test'
 ```
 
-URL-encode reserved characters in credentials/socket paths. `ERP_DATABASE_URL` remains supported; if both URL names exist in the same source, it takes precedence. Runtime environment values take precedence over `.env`. A `.env` file is optional for this source-run procedure; never transfer the local Windows `.env`.
+These are placeholders, not supplied credentials. URL-encode reserved characters. `ERP_DATABASE_URL` is also accepted and wins when both URL names exist in the same source; process environment values override `.env`. Create local configuration instead of transferring another machine's `.env`.
+
+## 4. Migrate, seed and start development
+
+Choose the HTTP port locally and set `ERP_BASE_URL` to the matching origin so QR links resolve correctly. The example uses the conventional development port. Production requires HTTPS and secure cookies; these settings are for loopback development only.
 
 ```bash
 export ERP_ENVIRONMENT=development
@@ -170,7 +134,7 @@ export ERP_HTTP_PORT=8000
 export ERP_BASE_URL="http://127.0.0.1:$ERP_HTTP_PORT"
 export ERP_COOKIE_SECURE=false
 python -m alembic upgrade head
-# Supply ERP_DEMO_PASSWORD locally as described in README before first seeding.
+# Supply ERP_DEMO_PASSWORD locally using README's hidden prompt before first seeding.
 python -m erp.seed --demo
 python -m erp.seed --demo
 python -m alembic current
@@ -178,11 +142,13 @@ python -m alembic check
 python -m uvicorn erp.main:app --host 127.0.0.1 --port "$ERP_HTTP_PORT"
 ```
 
-The second seed call should report that demo data already exists and change no records. Use the fictitious account email addresses in README and the password assigned locally through ERP_DEMO_PASSWORD. No password is embedded in README. For another origin/port, update `ERP_BASE_URL` as well; it is embedded in QR verification links. The application itself requires only read access to its source/assets and a database connection. Tests, logs and screenshot output need a writable directory. These are local development commands, not a production credential/deployment policy.
+Repeat seeding is a no-op. Use the fictitious email identifiers in README with the password assigned locally; no demo password is embedded here. The [credential review](CREDENTIAL_REVIEW.md) explains explicit development-only rotation and remaining historical exposure. Do not seed or rotate accounts in production.
 
-### 5. Run PostgreSQL tests and repository checks
+The application needs read access to source/assets and database access. Test output and a user-owned database cluster need writable locations. To stop only a cluster you own, use `"$ERP_PG_BIN/pg_ctl" -D "$ERP_PGDATA" stop -m fast`. Never stop a shared server as part of these instructions.
 
-In a second terminal, activate the same environment, run from the checkout root and export the same URLs and `PYTHONPATH`:
+## 5. Verify the setup
+
+In another terminal, activate the environment and export the same connection variables and `PYTHONPATH`:
 
 ```bash
 python -m pytest --cov=erp --cov-report=term-missing -q
@@ -193,86 +159,34 @@ python -m alembic check
 python -c 'from erp.main import app; print(app.title); print(len(app.openapi()["paths"]))'
 ```
 
-The test database must end in `_test` and have a different **name**, even if servers or host spellings differ. It is disposable: the suite truncates application tables and includes migration downgrade/upgrade. Guards execute before migration/cleanup, including a live `current_database()` check. Do not point it at development data or run parallel pytest workers against the same test database. PostgreSQL is required; no SQLite substitution is used. The application and test URLs remain separate even though conftest redirects the test process's app connection internally.
+The test database is disposable: tests truncate application tables and include migration downgrade/upgrade. Its name must end in `_test` and differ from development, even if host spellings differ. Guards reject database/service overrides or ambiguous parameters and check `current_database()` before migrations. Do not use valuable data, bypass these guards, run parallel pytest workers against one test database or substitute SQLite for PostgreSQL transaction checks.
 
-After stopping/restarting the application, `alembic upgrade head` should be a no-op at `0002`; check `/health` and `/ready` again. Restarting a **shared PostgreSQL server** was not part of this audit. If operating your own cluster only, stop it when finished with `"$ERP_PG_BIN/pg_ctl" -D "$ERP_PGDATA" stop -m fast` and start it with the same command/options from step 3; never stop a supplied shared instance.
+Check `/health` and `/ready` after startup. A repeat migration at the current head should make no schema changes. Restart only processes you own; database restart is a separate operational action, not implied by application restart checks.
 
-### 6. Verify with installed Chrome
+## 6. Optional browser checks
 
-If the optional browser package is available, install `requirements/browser.txt` from the same approved source using the flags in step 2. Then:
+Install `requirements/browser.txt` from the same configured source with the binary/hash flags above. Use installed Chrome without downloading browser binaries, installing system dependencies through Playwright or disabling its sandbox:
 
 ```bash
 python scripts/ui_smoke.py --base-url "$ERP_BASE_URL"
-# For a nonstandard, supplied Chrome location:
 python scripts/ui_smoke.py --base-url "$ERP_BASE_URL" --executable-path "$CHROME_BIN"
-# Strict external-request audit, where the host does not inject additional requests:
 python scripts/ui_smoke.py --base-url "$ERP_BASE_URL" --fail-on-external-request
 ```
 
-The default channel is installed Chrome. Do not run `playwright install`, `playwright install-deps`, `apt` or `sudo`. No browser sandbox-disabling flag was added. Missing Playwright wheels, missing Chrome or missing Chrome OS libraries are blockers for **browser automation**, not reasons to alter business behavior or substitute a downloaded browser.
+These commands show default Chrome, an explicit executable, and strict external-request checking; choose the appropriate invocation. `ERP_DEMO_PASSWORD` must contain the locally assigned value. Non-local requests are blocked in every mode. Strict mode additionally fails on attempted external requests, including host-injected scripts. Reports contain origin summaries rather than query strings/tokens. Preserve that check and investigate an unexpected origin instead of suppressing it.
 
-All non-local requests are blocked. `network-audit.json` reports attempted origins without query strings/tokens. In this Windows host, the strict check failed because Chrome attempted 26 requests to `http://gc.kis.v2.scr.kaspersky-labs.com`; the application source and raw HTTP HTML response contained no such reference. The complete UI flow passed with those requests blocked. Host security settings were not changed. Consequently, this audit certifies the checked workflows with external requests blocked, not an entirely clean host/browser network trace.
+## Recorded verification and remaining limits
 
-## Checks actually executed
+Historical Windows checks recorded 54 initial tests and then 70 portability checks, both with 97% application statement coverage. A fresh Windows environment installed 44 third-party packages from its cache with networking disabled, hashes enforced and binary packages required. This is Windows evidence, not proof of Linux package availability. The later credential correction recorded 76 passing tests and is detailed in [CREDENTIAL_REVIEW.md](CREDENTIAL_REVIEW.md).
 
-The following were executed on Windows, from `D:\Projects\enterprise-erp-membership`. Database URLs below were supplied through environment variables; credentials are not repeated here.
+Those checks covered real PostgreSQL concurrency/rollback, fresh and repeat migrations, seed behavior, source imports, application startup/restart, UI workflows and mobile layouts. Existing development business data was preserved. Strict browser checks encountered host-injected requests; successful workflows with those requests blocked do not establish a zero-attempt network trace. No Linux execution, specific package-index availability, workload benchmark or external upload-scanner acceptance is claimed. See [VERIFICATION.md](VERIFICATION.md) for the original record and [LIMITATIONS.md](LIMITATIONS.md) for application boundaries.
 
-```powershell
-.venv\Scripts\pytest.exe --cov=erp --cov-report=term-missing -q
-$env:UV_CACHE_DIR = Join-Path (Get-Location) '.cache\uv'
-uv lock --offline
-uv lock --check --offline
-# Each requirements file was exported with --locked --offline --no-emit-project,
-# --no-header --no-annotate --no-dev and its optional --extra value (see requirements/README.md).
-uv venv --offline --python .venv\Scripts\python.exe .runtime\audit-venv
-uv pip install --offline --python .runtime\audit-venv\Scripts\python.exe `
-  --only-binary=:all: --require-hashes `
-  -r requirements/test.txt -r requirements/quality.txt -r requirements/browser.txt
-uv pip check --python .runtime\audit-venv\Scripts\python.exe
-$env:PYTHONPATH = Join-Path (Get-Location) 'src'
-# ERP_DATABASE_URL / ERP_TEST_DATABASE_URL selected only the new audit databases.
-.runtime\audit-venv\Scripts\python.exe -m alembic upgrade head
-.runtime\audit-venv\Scripts\python.exe -m erp.seed --demo
-.runtime\audit-venv\Scripts\python.exe -m erp.seed --demo
-.runtime\audit-venv\Scripts\python.exe -m alembic check
-.runtime\audit-venv\Scripts\python.exe -m pytest --cov=erp --cov-report=term-missing -q
-.runtime\audit-venv\Scripts\python.exe -m uvicorn erp.main:app --host 127.0.0.1 --port 8012
-.runtime\audit-venv\Scripts\python.exe scripts/ui_smoke.py --base-url http://127.0.0.1:8012 --output test-results/readiness-fresh-ui
-.venv\Scripts\ruff.exe check src tests scripts migrations
-.venv\Scripts\ruff.exe format --check src tests scripts migrations
-.venv\Scripts\python.exe -m compileall -q src tests scripts migrations
-```
+## Source packaging
 
-The new databases were `erp_readiness_20261210_dev` and `erp_readiness_20261210_test`, created empty without resetting any existing database. Both migration revisions ran. Repeat seeding was a no-op. The test suite's migration round-trip used only the audit test database. Schema checks reported no new upgrade operations. Source import produced 38 OpenAPI paths. A plain `DATABASE_URL` startup was checked against actual API organization IDs to prove it selected the fresh audit database rather than the Windows `.env` database. After an audit-app restart, migration remained `0002 (head)` and `/health`, `/ready`, `/docs` and `/openapi.json` returned 200.
+Package reviewed source, migrations, tests, scripts, documentation, dependency files, the root license and required third-party assets/notices. Exclude `.env`, virtual environments, local runtimes, database data, caches, keys, logs, coverage and browser artifacts. Inspect tracked and untracked files; ignore rules do not remove already tracked material. Use a commit archive for a source-only handoff rather than copying a development directory. Git history requires separate credential review before public disclosure.
 
-All ten requested workflow areas are exercised by the passing PostgreSQL/API/web suite: authentication/switching, tenant read/write isolation, permissions, clock commands, attendance review/calculations, membership lifecycle/revocation, competing reservations, idempotent payments, order/financial posting, and balanced immutable journals/reversals. The browser additionally checked switching between both organizations, logout, dashboard and domain screens, local OpenAPI UI, rendered QR/live verification, line editing and 1440×1000 / 390×844 layouts.
+## Public documentation review
 
-One upstream Starlette warning remains: the installed HTTPX TestClient compatibility path is deprecated in favor of `httpx2`. It is visible and non-failing; no unverified dependency replacement was made. Coverage is statement coverage, not exhaustive branch/state-space testing or a load test.
+Before this edit, reported line 77 described placeholder substitution, non-root execution, environment portability and the boundary of Linux test evidence. It contained no credential values, real server endpoints, organization-specific configuration or proprietary instructions. The finding therefore appears to be a false positive for confidential material.
 
-## Repository cleanup and packaging checklist
-
-This is a filesystem checkout without Git metadata. `git status --short` returned “not a git repository”; tracked/untracked lists, historical secret exposure and published commit contents therefore cannot be verified. No Git history was created.
-
-Initial local artifact inventory, before the temporary audit environment: `.runtime` **877.73 MiB**, `.venv` **199.37 MiB**, `.cache` **194.69 MiB**, screenshots **0.82 MiB**. `.runtime` includes portable Windows PostgreSQL and a live local cluster; these are not Linux deliverables. The temporary audit app was stopped and its approximately 200 MiB virtual environment was removed after verification; the checked target path was confined to `.runtime/audit-venv`. Audit screenshots/reports and the separately named audit databases were retained locally for inspection. They are ignored, not legitimate source dependencies.
-
-- [ ] Include only `src/erp`, migrations, tests, scripts, docs, requirements exports, `pyproject.toml`, `uv.lock`, `alembic.ini`, README, `.gitignore` and `.env.example`, excluding nested bytecode/caches.
-- [ ] Exclude `.env` and `.env.*` except `.env.example`; create target configuration locally.
-- [ ] Exclude `.venv`, `.runtime`, `.cache`, test/browser output, logs, coverage, bytecode, private keys and wheelhouse caches unless an explicitly approved offline dependency handoff is separately arranged.
-- [ ] Do not treat `.gitignore` as protection for an ordinary directory copy; use the allowlist and inspect the selected files.
-- [ ] If Git is later supplied, inspect `git status --short --untracked-files=all`, `git ls-files`, and `git ls-files -ci --exclude-standard` to find already-tracked ignored artifacts before committing.
-- [ ] Recreate Linux Python environments and PostgreSQL data; do not transfer Windows binaries, virtual environments or a PostgreSQL data directory.
-- [ ] Keep vendored Bootstrap/Swagger files and their licenses.
-- [ ] Verify the supplied mirror's package files/platform tags/hashes on the actual VM before claiming offline reproducibility there.
-
-No private-key candidate files or common AWS/GitHub/private-key secret patterns were found outside excluded local runtime/tooling directories. This was a bounded filesystem scan, not a historical secret audit. `.env` contains local development database credentials; it was not copied into source documentation or deleted. Documented demo credentials and test passwords are intentional fictitious fixtures, not production defaults. Local runtime/data artifacts were preserved because the existing environment uses them; no populated development database was reset.
-
-## Remaining blockers and unverified work
-
-1. **Target mirror/wheelhouse:** no URL, credentials, inventory or Linux wheels were provided. Actual Linux installation and hash-compatible artifact availability remain unverified; no public-index fallback was used.
-2. **Linux host:** no permitted local Linux environment was available. Architecture, libc, venv availability, peer/socket authentication and actual non-root Linux PostgreSQL startup still need direct verification.
-3. **Linux Chrome:** installed-Chrome automation and its system-library/sandbox compatibility must be run on the target. Windows host-injected external requests prevent a strict zero-attempt browser trace here.
-4. **PostgreSQL restart:** application restart/reconnection was verified; a shared server/database restart was not performed. Migration history and development business data were preserved.
-5. **Git provenance:** the folder is not a Git repository. Source selection is ready to review, but tracked/untracked/history cleanliness cannot be certified.
-6. **Resource/performance:** no 4-core VM benchmark, long-running load test or production deployment/security certification is claimed.
-
-The next acceptance step is to execute the target procedure with supplied packages and PostgreSQL, retain the resulting installation/test/browser output, and update this matrix with direct Linux evidence. Existing ERP limitations remain in [LIMITATIONS.md](LIMITATIONS.md); future business scope remains in [ROADMAP.md](ROADMAP.md).
+The guide does not need machine inventory, local audit database identifiers, personal checkout locations, selected troubleshooting ports, security-software identifiers or service-specific evaluation assumptions. Those details were replaced with generic instructions and explicit variables. Package integrity checks, PostgreSQL authentication, destructive-test isolation and verification caveats remain intact. The external scanner has not been rerun, and no acceptance result is asserted.

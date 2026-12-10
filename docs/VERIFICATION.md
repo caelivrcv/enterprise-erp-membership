@@ -1,6 +1,6 @@
 # Verification record
 
-This is the original release verification record. The later independent audit and current 70-test results are in [ALIGNERR_LINUX_READINESS.md](ALIGNERR_LINUX_READINESS.md).
+This is the original release verification record. Later portability results are summarized in [the Linux guide](ALIGNERR_LINUX_READINESS.md); subsequent credential regression results are in [CREDENTIAL_REVIEW.md](CREDENTIAL_REVIEW.md).
 
 Verified on **10 December 2026**, using Windows, Python **3.12.10**, PostgreSQL **17.2**, SQLAlchemy **2.0.59** and FastAPI **0.166.0**. Linux setup is documented, but no Linux execution environment was available during this build.
 
@@ -36,9 +36,9 @@ One upstream Starlette warning reports that the installed `httpx` TestClient com
 
 ## Running application and browser checks
 
-Uvicorn started successfully on **127.0.0.1:8010**, with the portable PostgreSQL server on **127.0.0.1:55432**. Port 8000 was already occupied, so its existing process was left untouched. `/health` and `/ready` returned 200.
+Local Uvicorn startup and PostgreSQL-backed readiness were verified on Windows. HTTP and database ports were configured locally. `/health` and `/ready` returned 200; this does not establish Linux runtime verification.
 
-`python scripts/ui_smoke.py --base-url http://127.0.0.1:8010 --channel chrome` passed in an isolated headless Chrome context. It verified login/organization selection, representative administrative screens, the order-line editor, a rendered membership QR image, local Swagger UI, mobile navigation and no page-level horizontal overflow on the checked routes. Desktop viewport: **1440×1000**; mobile viewport: **390×844**. No JavaScript page errors were recorded.
+The browser smoke check passed against the configured local application in an isolated headless Chrome context. Its current invocation is `python scripts/ui_smoke.py --base-url "$ERP_BASE_URL" --channel chrome`, with the locally assigned demo password supplied through the environment. It verified login/organization selection, representative administrative screens, the order-line editor, a rendered membership QR image, local Swagger UI, mobile navigation and no page-level horizontal overflow on the checked routes. Desktop viewport: **1440×1000**; mobile viewport: **390×844**. No JavaScript page errors were recorded.
 
 The generated screenshots under `test-results/ui/` were visually inspected, including desktop/mobile dashboards, the order form and the membership card. Wide tables scroll within their own containers. A mobile overflow from an absolutely positioned accessible label was found and corrected.
 

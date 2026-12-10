@@ -4,7 +4,7 @@ A runnable Python 3.12 modular monolith with FastAPI, PostgreSQL, SQLAlchemy 2, 
 
 This is release **0.1.0**, a foundation for a long-term product. It implements five connected slices; the wider ERP vision is tracked in [the roadmap](docs/ROADMAP.md), not presented as completed functionality.
 
-Repository handoffs contain source and verified assets only. Local virtual environments, PostgreSQL binaries, databases and `.env` files are excluded. Machine-specific runtime notes below refer to the original development workspace.
+Repository handoffs contain source and verified assets only. Local virtual environments, PostgreSQL binaries, databases and `.env` files are excluded.
 
 ## Implemented workflows
 
@@ -20,18 +20,18 @@ Forms, searchable paginated tables, details, timelines and workflow actions are 
 
 ## Linux setup without Docker
 
-Use the supplied Python 3.12, an existing PostgreSQL server and the approved package mirror or a supplied Linux wheelhouse. No `sudo`, package-manager installation, systemd, Docker or public internet access is required by the procedure. PostgreSQL 17 is the tested database major version on Windows; direct Linux and mirror verification remain pending.
+Use Python 3.12, an existing PostgreSQL server and a configured package index or Linux wheelhouse. The procedure uses existing tools without Docker, privileged service management or system-package installation. PostgreSQL 17 is the tested database major version on Windows; direct Linux verification and package availability on other machines remain unverified.
 
 Before first seeding, supply `ERP_DEMO_PASSWORD` using the hidden prompt under [Demo accounts](#demo-accounts).
 
-Read [the restricted Linux readiness audit](docs/ALIGNERR_LINUX_READINESS.md) for the compatibility matrix, non-root PostgreSQL initialization, blockers and complete commands. Run commands from the checkout root:
+Read [the Linux setup and compatibility guide](docs/ALIGNERR_LINUX_READINESS.md) for prerequisites, non-root PostgreSQL initialization, verification boundaries and complete commands. Run commands from the checkout root:
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
-# PACKAGE_MIRROR_URL must identify your supplied, reachable package mirror.
-: "${PACKAGE_MIRROR_URL:?Set the approved package mirror URL}"
+# PACKAGE_MIRROR_URL must identify your configured, reachable package index.
+: "${PACKAGE_MIRROR_URL:?Set your package index URL}"
 PIP_CONFIG_FILE=/dev/null PIP_EXTRA_INDEX_URL='' \
   python -m pip install --index-url "$PACKAGE_MIRROR_URL" \
   --only-binary=:all: --require-hashes -r requirements/runtime.txt
@@ -72,18 +72,7 @@ erp-seed --demo
 uvicorn erp.main:app --host 127.0.0.1 --port 8000
 ```
 
-This workspace also has an ignored, portable development PostgreSQL installation under `.runtime/pgsql`, data under `.runtime/pgdata`, and `.env` configured for **port 55432**. Start it after a reboot with:
-
-```powershell
-& .\.runtime\pgsql\bin\pg_ctl.exe -D .runtime\pgdata -l .runtime\postgres.log -o '-p 55432 -h 127.0.0.1' start
-# Run the app in a second terminal. Port 8000 was occupied during initial setup.
-$env:ERP_BASE_URL = 'http://127.0.0.1:8010'
-.\.venv\Scripts\python.exe -m uvicorn erp.main:app --host 127.0.0.1 --port 8010
-# Stop the database when finished:
-& .\.runtime\pgsql\bin\pg_ctl.exe -D .runtime\pgdata stop
-```
-
-The portable cluster was initialized with trust authentication and binds only to 127.0.0.1. It is disposable local development infrastructure; use password authentication for a normally installed server. Runtime binaries and databases are excluded from source control and are not required on Linux.
+Configure your own PostgreSQL installation and separately named development/test databases through the connection URLs. Choose an available HTTP port and set `ERP_BASE_URL` to the same origin. The repository does not include PostgreSQL binaries or data directories. Keep local runtime files out of Git and configure database authentication explicitly; do not change a shared server's authentication for this setup.
 
 ## Demo accounts
 
@@ -160,7 +149,7 @@ python scripts/ui_smoke.py --base-url http://127.0.0.1:8000
 python scripts/ui_smoke.py --base-url http://127.0.0.1:8000 --executable-path "$CHROME_BIN"
 ```
 
-Install the optional `browser` requirements only when browser automation is needed. No Chromium or OS-package download is required. The smoke check verifies desktop/mobile layouts, organization switching, logout, local Swagger UI, the line editor and live QR verification, and saves artifacts under ignored `test-results/ui/`. It blocks all non-local browser requests and reports attempted external origins; add `--fail-on-external-request` for strict auditing. This host's Chrome attempted antivirus-injected Kaspersky requests even though the application source and raw HTML contain none; the blocked-network workflows still passed. It does not change business records. See [verification notes](docs/VERIFICATION.md) and [the readiness audit](docs/ALIGNERR_LINUX_READINESS.md).
+Install the optional `browser` requirements only when browser automation is needed. No Chromium or OS-package download is required. The smoke check verifies desktop/mobile layouts, organization switching, logout, local Swagger UI, the line editor and live QR verification, and saves artifacts under ignored `test-results/ui/`. It blocks all non-local browser requests and reports attempted external origins; add `--fail-on-external-request` for strict auditing. Host-injected requests can fail strict mode even when workflows succeed with those requests blocked; investigate the report rather than weakening the check. It does not change business records. See [verification notes](docs/VERIFICATION.md) and [the Linux guide](docs/ALIGNERR_LINUX_READINESS.md).
 
 ## Routes and API use
 
